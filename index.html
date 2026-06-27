@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GritMate専用文面生成ツール</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f0f2f5; min-height: 100vh; padding: 20px; }
+h1 { font-size: 18px; color: #1a5e1a; margin-bottom: 16px; }
+
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.tab { padding: 8px 20px; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: bold; border: 2px solid #ddd; background: white; color: #999; transition: all 0.2s; }
+.tab.active { background: #1a5e1a; color: white; border-color: #1a5e1a; }
+
+.section { display: none; }
+.section.active { display: block; }
+
+.container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 980px; }
+.card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow-y: auto; max-height: 85vh; }
+.card-title { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; font-weight: bold; }
+
+.cbtn-wrap { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 16px; }
+.cbtn { padding: 5px 11px; border-radius: 14px; cursor: pointer; font-size: 11px; font-weight: bold; border: 2px solid #ddd; background: white; color: #999; transition: all 0.2s; white-space: nowrap; }
+.cbtn.active { background: #1a5e1a; color: white; border-color: #1a5e1a; }
+
+.field { margin-bottom: 11px; }
+.field.hidden { display: none; }
+.field label { display: block; font-size: 11px; color: #777; margin-bottom: 3px; }
+.field label .note { color: #e74c3c; font-size: 10px; margin-left: 4px; }
+.field input, .field textarea, .field select {
+  width: 100%; padding: 7px 10px; border: 1px solid #e0e0e0;
+  border-radius: 6px; font-size: 13px; outline: none; transition: border-color 0.2s; font-family: inherit;
+}
+.field input:focus, .field textarea:focus, .field select:focus { border-color: #1a5e1a; }
+.field textarea { resize: vertical; min-height: 56px; }
+.section-label { font-size: 11px; color: #aaa; margin: 14px 0 8px; border-top: 1px solid #eee; padding-top: 10px; }
+
+.output-box {
+  background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 8px;
+  padding: 14px; font-size: 13px; line-height: 1.9; white-space: pre-wrap;
+  min-height: 300px; max-height: 60vh; overflow-y: auto; color: #333; font-family: 'Courier New', monospace;
+}
+.placeholder { color: #ccc; font-size: 13px; text-align: center; padding: 60px 0; display: block; font-family: sans-serif; }
+.copy-btn { margin-top: 10px; width: 100%; padding: 9px; background: #1a5e1a; color: white; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; transition: background 0.2s; }
+.copy-btn:hover { background: #2e7d32; }
+.copy-btn.copied { background: #2e7d32; }
+.info-note { background: #fff8e1; border: 1px solid #ffe082; border-radius: 6px; padding: 10px 12px; font-size: 12px; color: #5d4037; line-height: 1.6; margin-bottom: 10px; }
+.warn-note { background: #ffebee; border: 1px solid #ef9a9a; border-radius: 6px; padding: 8px 12px; font-size: 12px; font-weight: bold; color: #c62828; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<h1>📄 GritMate専用文面生成ツール</h1>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('shokai',this)">人物照合</div>
+  <div class="tab" onclick="switchTab('anken',this)">案件確認</div>
+  <div class="tab" onclick="switchTab('shinchoku',this)">進捗状況確認</div>
+</div>
+
+<!-- ========== 人物照合 ========== -->
+<div class="section active" id="section-shokai">
+  <div class="container">
+    <div class="card">
+      <div class="card-title">会社を選択</div>
+      <div class="cbtn-wrap" id="shokai-btns">
+        <div class="cbtn active" onclick="selShokai(this,'UT')">UT</div>
+        <div class="cbtn" onclick="selShokai(this,'NT')">NT</div>
+        <div class="cbtn" onclick="selShokai(this,'NK')">NK</div>
+        <div class="cbtn" onclick="selShokai(this,'FL')">FL</div>
+        <div class="cbtn" onclick="selShokai(this,'TKG')">TKG</div>
+        <div class="cbtn" onclick="selShokai(this,'BN')">BN</div>
+        <div class="cbtn" onclick="selShokai(this,'WT')">WT</div>
+        <div class="cbtn" onclick="selShokai(this,'CO')">CO</div>
+        <div class="cbtn" onclick="selShokai(this,'平山')">平山</div>
+        <div class="cbtn" onclick="selShokai(this,'WIC')">WIC</div>
+        <div class="cbtn" onclick="selShokai(this,'HR')">HR</div>
+      </div>
+      <div id="shokai-warn"></div>
+      <div id="shokai-note"></div>
+
+      <div class="field" id="fs-name"><label>氏名<span class="note" id="fs-name-note"></span></label><input id="s-name" placeholder="例：田中　太郎" oninput="genShokai()"></div>
+      <div class="field" id="fs-kana"><label>フリガナ</label><input id="s-kana" placeholder="例：タナカ　タロウ" oninput="genShokai()"></div>
+      <div class="field" id="fs-birth"><label>生年月日</label><input id="s-birth" placeholder="例：1990/05/21" oninput="genShokai()"></div>
+      <div class="field" id="fs-phone"><label>電話番号<span class="note" id="fs-phone-note"></span></label><input id="s-phone" placeholder="例：090-1234-5678" oninput="genShokai()"></div>
+      <div class="field hidden" id="fs-ankenCode"><label>案件番号（得意先コード）</label><input id="s-ankenCode" oninput="genShokai()"></div>
+      <div class="field hidden" id="fs-jobNo"><label>推薦予定の仕事番号</label><input id="s-jobNo" oninput="genShokai()"></div>
+      <div class="field hidden" id="fs-kyoten"><label>拠点名（A列）</label><input id="s-kyoten" placeholder="担当者名ではなくエリア名を記載" oninput="genShokai()"></div>
+      <div class="field hidden" id="fs-kyujinNo"><label>求人番号</label><input id="s-kyujinNo" oninput="genShokai()"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">生成された文面</div>
+      <div class="output-box" id="out-shokai"><span class="placeholder">← 会社を選択して入力してください</span></div>
+      <button class="copy-btn" onclick="cp('out-shokai',this)">📋 コピー</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 案件確認 ========== -->
+<div class="section" id="section-anken">
+  <div class="container">
+    <div class="card">
+      <div class="card-title">会社を選択</div>
+      <div class="cbtn-wrap" id="anken-btns">
+        <div class="cbtn active" onclick="selAnken(this,'UT')">UT</div>
+        <div class="cbtn" onclick="selAnken(this,'NT')">NT</div>
+        <div class="cbtn" onclick="selAnken(this,'NK')">NK</div>
+        <div class="cbtn" onclick="selAnken(this,'FL')">FL</div>
+        <div class="cbtn" onclick="selAnken(this,'TKG')">TKG</div>
+        <div class="cbtn" onclick="selAnken(this,'BN')">BN</div>
+        <div class="cbtn" onclick="selAnken(this,'WT')">WT</div>
+        <div class="cbtn" onclick="selAnken(this,'CO')">CO</div>
+        <div class="cbtn" onclick="selAnken(this,'平山')">平山</div>
+        <div class="cbtn" onclick="selAnken(this,'WIC')">WIC</div>
+        <div class="cbtn" onclick="selAnken(this,'HR')">HR</div>
+      </div>
+      <div id="anken-note"></div>
+
+      <!-- UT専用 -->
+      <div class="field hidden" id="fa-cf"><label>cf / fc / 事業所</label><input id="a-cf" oninput="genAnken()"></div>
+      <!-- BN専用 -->
+      <div class="field hidden" id="fa-bn-month"><label>問い合わせ内容</label><textarea id="a-bn-month" placeholder="例：7月の女性枠数と入社スケジュールをご教示ください" oninput="genAnken()"></textarea></div>
+      <div class="field hidden" id="fa-bn-anken"><label>案件番号＋工場・企業名（1行に1件）</label><textarea id="a-bn-anken" placeholder="例：111111 / あいうえお工場" oninput="genAnken()"></textarea></div>
+      <!-- 共通案件情報 -->
+      <div class="field" id="fa-jobNo"><label id="fa-jobNo-label">仕事No</label><input id="a-jobNo" oninput="genAnken()"></div>
+      <div class="field" id="fa-company"><label id="fa-company-label">企業名 / 工場名</label><input id="a-company" oninput="genAnken()"></div>
+      <div class="field" id="fa-question"><label>問い合わせたい内容</label><textarea id="a-question" oninput="genAnken()"></textarea></div>
+      <div class="field" id="fa-address"><label>企業の住所</label><input id="a-address" oninput="genAnken()"></div>
+      <!-- 提案者情報 -->
+      <div class="section-label" id="fa-person-label">提案の方の情報（必須）</div>
+      <div class="field" id="fa-name"><label>氏名</label><input id="a-name" oninput="genAnken()"></div>
+      <div class="field" id="fa-kana"><label>フリガナ</label><input id="a-kana" oninput="genAnken()"></div>
+      <div class="field" id="fa-birth"><label>生年月日</label><input id="a-birth" oninput="genAnken()"></div>
+      <div class="field" id="fa-phone"><label>電話番号</label><input id="a-phone" oninput="genAnken()"></div>
+      <div class="field" id="fa-commute"><label>通勤 or 入寮希望</label><input id="a-commute" oninput="genAnken()"></div>
+      <div class="field" id="fa-exp"><label>資格・勤務経験など</label><input id="a-exp" oninput="genAnken()"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">生成された文面</div>
+      <div class="output-box" id="out-anken"><span class="placeholder">← 会社を選択して入力してください</span></div>
+      <button class="copy-btn" onclick="cp('out-anken',this)">📋 コピー</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 進捗状況確認 ========== -->
+<div class="section" id="section-shinchoku">
+  <div class="container">
+    <div class="card">
+      <div class="card-title">会社を選択</div>
+      <div class="cbtn-wrap" id="shinchoku-btns">
+        <div class="cbtn active" onclick="selShinchoku(this,'UT')">UT</div>
+        <div class="cbtn" onclick="selShinchoku(this,'NT')">NT</div>
+        <div class="cbtn" onclick="selShinchoku(this,'NK')">NK</div>
+        <div class="cbtn" onclick="selShinchoku(this,'FL')">FL</div>
+        <div class="cbtn" onclick="selShinchoku(this,'TKG')">TKG</div>
+        <div class="cbtn" onclick="selShinchoku(this,'BN')">BN</div>
+        <div class="cbtn" onclick="selShinchoku(this,'WT')">WT</div>
+        <div class="cbtn" onclick="selShinchoku(this,'CO')">CO</div>
+        <div class="cbtn" onclick="selShinchoku(this,'平山')">平山</div>
+        <div class="cbtn" onclick="selShinchoku(this,'WIC')">WIC</div>
+        <div class="cbtn" onclick="selShinchoku(this,'HR')">HR</div>
+      </div>
+      <div id="shinchoku-note"></div>
+
+      <!-- UT専用 -->
+      <div class="field hidden" id="fp-sheet"><label>派遣会社進捗シート記載の有無</label><select id="p-sheet" onchange="genShinchoku()"><option value="有">有</option><option value="無">無</option></select></div>
+      <div class="field hidden" id="fp-date"><label>紹介（推薦日）</label><input id="p-date" placeholder="例：6/15" oninput="genShinchoku()"></div>
+      <div class="field hidden" id="fp-cf"><label>cf / fc / 事業所</label><input id="p-cf" oninput="genShinchoku()"></div>
+      <!-- 共通 -->
+      <div class="field" id="fp-name"><label>氏名</label><input id="p-name" placeholder="例：田中　太郎" oninput="genShinchoku()"></div>
+      <div class="field" id="fp-kana"><label>フリガナ</label><input id="p-kana" oninput="genShinchoku()"></div>
+      <div class="field" id="fp-birth"><label>生年月日<span class="note" id="fp-birth-note"></span></label><input id="p-birth" oninput="genShinchoku()"></div>
+      <div class="field" id="fp-phone"><label>電話番号<span class="note" id="fp-phone-note"></span></label><input id="p-phone" oninput="genShinchoku()"></div>
+      <!-- 会社名・案件 -->
+      <div class="field" id="fp-company"><label>企業名</label><input id="p-company" oninput="genShinchoku()"></div>
+      <div class="field" id="fp-ankenNo"><label>案件番号</label><input id="p-ankenNo" oninput="genShinchoku()"></div>
+      <!-- UT/BN -->
+      <div class="field hidden" id="fp-jobNo"><label id="fp-jobNo-label">仕事No</label><input id="p-jobNo" oninput="genShinchoku()"></div>
+      <div class="field hidden" id="fp-factory"><label>工場名</label><input id="p-factory" oninput="genShinchoku()"></div>
+      <div class="field hidden" id="fp-factoryNo"><label>工場No.</label><input id="p-factoryNo" oninput="genShinchoku()"></div>
+      <!-- 平山 -->
+      <div class="field hidden" id="fp-kyoten"><label>拠点名（A列）</label><input id="p-kyoten" oninput="genShinchoku()"></div>
+      <!-- HR -->
+      <div class="field hidden" id="fp-kyujinNo"><label>求人番号</label><input id="p-kyujinNo" oninput="genShinchoku()"></div>
+      <!-- 状況 -->
+      <div class="field" id="fp-status1"><label id="fp-status1-label">①把握している状況（詳細に）</label><textarea id="p-status1" oninput="genShinchoku()"></textarea></div>
+      <div class="field" id="fp-status2"><label>②問い合わせしたい内容</label><textarea id="p-status2" oninput="genShinchoku()"></textarea></div>
+      <!-- UT/HR専用詳細 -->
+      <div class="field hidden" id="fp-detail"><label>現状把握している情報の詳細</label><textarea id="p-detail" oninput="genShinchoku()"></textarea></div>
+      <div class="field hidden" id="fp-contact"><label>求職者と連絡が取れているか</label><input id="p-contact" placeholder="例：取れている / 取れていない" oninput="genShinchoku()"></div>
+      <div class="field hidden" id="fp-question"><label>進捗のうち、具体的に何を問い合わせたいか</label><textarea id="p-question" oninput="genShinchoku()"></textarea></div>
+      <!-- BN/平山専用 -->
+      <div class="field hidden" id="fp-bn-question"><label>問い合わせ内容（できるだけ詳細に）</label><textarea id="p-bn-question" oninput="genShinchoku()"></textarea></div>
+      <div class="field hidden" id="fp-hira-question"><label>問い合わせたい内容</label><textarea id="p-hira-question" oninput="genShinchoku()"></textarea></div>
+    </div>
+    <div class="card">
+      <div class="card-title">生成された文面</div>
+      <div class="output-box" id="out-shinchoku"><span class="placeholder">← 会社を選択して入力してください</span></div>
+      <button class="copy-btn" onclick="cp('out-shinchoku',this)">📋 コピー</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const v = id => (document.getElementById(id)?.value || '').trim();
+function setOut(id, text) {
+  const el = document.getElementById(id);
+  if (text) { el.textContent = text; }
+  else { el.innerHTML = '<span class="placeholder">← 会社を選択して入力してください</span>'; }
+}
+
+// ─────────────── 人物照合 ───────────────
+let sCo = 'UT';
+const SHOKAI_FIELDS = {
+  'UT':  ['name','kana','birth','phone'],
+  'NT':  ['name','kana','birth','phone'],
+  'NK':  ['name','kana','birth','phone'],
+  'FL':  ['name','kana','birth','phone'],
+  'TKG': ['name','kana','birth','phone','ankenCode'],
+  'BN':  ['name','kana','birth','phone'],
+  'WT':  ['name','kana','birth','phone'],
+  'CO':  ['name','kana','birth','phone'],
+  '平山':['name','kana','birth','phone','jobNo','kyoten'],
+  'WIC': ['name','kana','birth','phone'],
+  'HR':  ['name','kana','birth','phone','kyujinNo'],
+};
+const SHOKAI_ALL = ['name','kana','birth','phone','ankenCode','jobNo','kyoten','kyujinNo'];
+
+const SHOKAI_WARNS = {
+  'NT': '・電話番号はハイフン・空白なし\n・上記のみLINEでお送りください',
+};
+const SHOKAI_NOTES = {
+  'UT': '・名前の間は全角空白で区切る\n・案件照合は人物照合と電話番号等を必ず一致させること',
+};
+
+function selShokai(el, co) {
+  document.querySelectorAll('#shokai-btns .cbtn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  sCo = co;
+  updateShokai();
+  genShokai();
+}
+function updateShokai() {
+  const show = SHOKAI_FIELDS[sCo] || [];
+  SHOKAI_ALL.forEach(f => {
+    const el = document.getElementById('fs-' + f);
+    if (el) el.classList.toggle('hidden', !show.includes(f));
+  });
+  document.getElementById('fs-phone-note').textContent = sCo === 'NT' ? '※ハイフン・空白なし' : '';
+  const warn = SHOKAI_WARNS[sCo];
+  document.getElementById('shokai-warn').innerHTML = warn ? `<div class="warn-note">${warn.replace(/\n/g,'<br>')}</div>` : '';
+  const note = SHOKAI_NOTES[sCo];
+  document.getElementById('shokai-note').innerHTML = note ? `<div class="info-note">${note.replace(/\n/g,'<br>')}</div>` : '';
+}
+function genShokai() {
+  const nm = v('s-name'), kn = v('s-kana'), bd = v('s-birth'), ph = v('s-phone');
+  let t = '';
+  switch(sCo) {
+    case 'UT':
+      t = `【UTエイム御中】\nお世話になっております。\n下記の方の人物照合をお願い致します。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号(ハイフン有り)：${ph}\nご確認の程、宜しくお願い致します。`;
+      break;
+    case 'NT':
+      t = `【日研トータルソーシング御中】\nお世話になっております。\n下記の方の人物照合をお願い致します。\n【氏名】${nm}\n【フリガナ】${kn}\n【生年月日】${bd}\n【電話番号】${ph}`;
+      break;
+    case 'NK':
+      t = `【日総工産御中】\nお世話になっております。\n下記求職者様の人物照合をお願いします。\n■氏名:${nm}\n■フリガナ:${kn}\n■生年月日:${bd}\n■電話:${ph}`;
+      break;
+    case 'FL':
+      t = `【フジアルテ御中】\nお世話になっております。\n下記の方の人物照合をお願い致します。\n【氏名】${nm}\n【フリガナ】${kn}\n【生年月日】${bd}\n【電話番号】${ph}`;
+      break;
+    case 'TKG':
+      t = `【高木工業 御中】\nお世話になっております。\n下記の方の人物照合をお願いいたします。\n＜必須項目＞\n・名前（フリガナ）：${nm}（${kn}）\n・生年月日：${bd}\n・電話番号：${ph}\n・案件番号（得意先コード）：${v('s-ankenCode')}`;
+      break;
+    case 'BN':
+      t = `【株式会社BREXA Next 御中】\nお世話になっております。\n下記求職者様の人物照合をお願いします。\n■氏名:${nm}\n■フリガナ:${kn}\n■生年月日:${bd}\n■電話:${ph}`;
+      break;
+    case 'WT':
+      t = `【ウイルテック御中】\nお世話になっております。\n下記の方の人物照合をお願い致します。\n【氏名】${nm}\n【フリガナ】${kn}\n【生年月日】${bd}\n【電話番号】${ph}`;
+      break;
+    case 'CO':
+      t = `【コンシェル御中】\nお世話になっております。\n下記求職者様の人物照合をお願いします。\n■氏名:${nm}\n■フリガナ:${kn}\n■生年月日:${bd}\n■電話:${ph}`;
+      break;
+    case '平山':
+      t = `【平山御中】\nお世話になっております。\n下記の方の人物照合をお願い致します。\n■氏名:${nm}\n■フリガナ:${kn}\n■生年月日:${bd}\n■電話:${ph}\n■推薦予定の仕事番号：${v('s-jobNo')}\n■拠点名（A列）：${v('s-kyoten')}`;
+      break;
+    case 'WIC':
+      t = `【ワールドインテック御中】\nお世話になっております。\n下記の方の人物照合をお願い致します。\n【氏名】${nm}\n【フリガナ】${kn}\n【生年月日】${bd}\n【電話番号】${ph}`;
+      break;
+    case 'HR':
+      t = `【HRプロビジョン御中】\nお世話になっております。\n人物照合お願い致します。\n・求職者名：${nm}\n・フリガナ：${kn}\n・生年月日：${bd}\n・電話番号：${ph}\n求人番号：${v('s-kyujinNo')}`;
+      break;
+  }
+  setOut('out-shokai', t);
+}
+
+// ─────────────── 案件確認 ───────────────
+let aCo = 'UT';
+const ANKEN_NOTES = {
+  'BN': '・空き枠の確認フォーマットです（人物照合ではありません）',
+};
+
+function selAnken(el, co) {
+  document.querySelectorAll('#anken-btns .cbtn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  aCo = co;
+  updateAnken();
+  genAnken();
+}
+function updateAnken() {
+  // フィールドの表示/非表示
+  const isBN = aCo === 'BN';
+  const isUT = aCo === 'UT';
+  document.getElementById('fa-cf').classList.toggle('hidden', !isUT);
+  document.getElementById('fa-bn-month').classList.toggle('hidden', !isBN);
+  document.getElementById('fa-bn-anken').classList.toggle('hidden', !isBN);
+  // BNは案件情報と提案者情報を非表示
+  ['fa-jobNo','fa-company','fa-question','fa-address','fa-person-label','fa-name','fa-kana','fa-birth','fa-phone','fa-commute','fa-exp'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', isBN);
+  });
+  // ラベル変更
+  document.getElementById('fa-jobNo-label').textContent = isUT ? '仕事No' : '仕事No';
+  document.getElementById('fa-company-label').textContent = isUT ? '企業名 / 工場名' : '企業名';
+  // ノート
+  const note = ANKEN_NOTES[aCo];
+  document.getElementById('anken-note').innerHTML = note ? `<div class="info-note">${note}</div>` : '';
+}
+function genAnken() {
+  let t = '';
+  const getCoLabel = () => {
+    const MAP = { UT:'UTエイム', NT:'日研トータルソーシング', NK:'日総工産', FL:'フジアルテ', TKG:'高木工業 ', BN:'株式会社BREXA Next ', WT:'ウイルテック', CO:'コンシェルテック', '平山':'平山', WIC:'ワールドインテック', HR:'HRプロビジョン' };
+    return MAP[aCo] || aCo;
+  };
+  const sep = 'ーーーーーーーーーーーーーーーーーーーーーー';
+  const personInfo = `${sep}\n提案の方の情報(必須)\n【氏名】${v('a-name')}\n【フリガナ】${v('a-kana')}\n【生年月日】${v('a-birth')}\n【電話番号】${v('a-phone')}\n通勤 or 入寮希望${v('a-commute')}\n資格、勤務経験など${v('a-exp')}`;
+
+  if (aCo === 'UT') {
+    t = `【UTエイム御中】\nお世話になっております。\n下記の案件照合をお願い致します。\n【cf / fc / 事業所】${v('a-cf')}\n【仕事No】${v('a-jobNo')}\n【企業名 / 工場名】${v('a-company')}\n【問い合わせ内容】${v('a-question')}\n${personInfo}`;
+  } else if (aCo === 'BN') {
+    const question = v('a-bn-month');
+    const ankenList = v('a-bn-anken');
+    t = `【株式会社BREXA Next 御中】\nお世話になっております。\n下記案件について、ご確認をお願いいたします。\n${question}\n${ankenList}`;
+  } else {
+    t = `【${getCoLabel()}御中】\nお世話になっております。\n下記案件について、ご確認をお願いいたします。\n【案件確認】\n仕事No：${v('a-jobNo')}\n企業名：${v('a-company')}\n問い合わせたい内容：${v('a-question')}\n企業の住所：${v('a-address')}\n${personInfo}`;
+  }
+  setOut('out-anken', t);
+}
+
+// ─────────────── 進捗状況確認 ───────────────
+let pCo = 'UT';
+const SHINCHOKU_NOTES = {
+  'WT': '・14日以上経過した在籍確認は理由も添えてください',
+};
+
+// 共通表示フィールド（UT/BN/平山/HRは別制御）
+const STANDARD_SHOKAI = ['NT','NK','FL','WT','CO','WIC'];
+
+function selShinchoku(el, co) {
+  document.querySelectorAll('#shinchoku-btns .cbtn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  pCo = co;
+  updateShinchoku();
+  genShinchoku();
+}
+function updateShinchoku() {
+  const isUT   = pCo === 'UT';
+  const isBN   = pCo === 'BN';
+  const isHira = pCo === '平山';
+  const isHR   = pCo === 'HR';
+  const isTKG  = pCo === 'TKG';
+  const isStd  = STANDARD_SHOKAI.includes(pCo);
+
+  // UT専用
+  document.getElementById('fp-sheet').classList.toggle('hidden', !isUT);
+  document.getElementById('fp-date').classList.toggle('hidden', !isUT);
+  document.getElementById('fp-cf').classList.toggle('hidden', !isUT);
+  // 企業名・案件番号 (UT, BN, 平山, HRは別フィールド)
+  document.getElementById('fp-company').classList.toggle('hidden', isUT || isBN || isHira || isHR);
+  document.getElementById('fp-ankenNo').classList.toggle('hidden', isUT || isBN || isHira || isHR || isTKG);
+  // 工場名 (UT, BN)
+  document.getElementById('fp-factory').classList.toggle('hidden', !isUT && !isBN);
+  document.getElementById('fp-factoryNo').classList.toggle('hidden', !isBN);
+  // 仕事No (UT, 平山)
+  document.getElementById('fp-jobNo').classList.toggle('hidden', !isUT && !isHira);
+  document.getElementById('fp-jobNo-label').textContent = isUT ? '仕事No' : '推薦予定の仕事番号';
+  // 拠点名 (平山)
+  document.getElementById('fp-kyoten').classList.toggle('hidden', !isHira);
+  // 求人番号 (HR)
+  document.getElementById('fp-kyujinNo').classList.toggle('hidden', !isHR);
+  // 状況①② (標準+TKG)
+  document.getElementById('fp-status1').classList.toggle('hidden', isUT || isBN || isHira || isHR);
+  document.getElementById('fp-status2').classList.toggle('hidden', isUT || isBN || isHira || isHR);
+  document.getElementById('fp-status1-label').textContent = (pCo === 'NK' || pCo === 'CO' || pCo === 'WIC') ? '①把握している状況（詳細に）' : '①今、把握している状況（詳細に）';
+  // UT/HR詳細フィールド
+  document.getElementById('fp-detail').classList.toggle('hidden', !isUT && !isHR);
+  document.getElementById('fp-contact').classList.toggle('hidden', !isUT && !isHR);
+  document.getElementById('fp-question').classList.toggle('hidden', !isUT && !isHR);
+  // BN専用
+  document.getElementById('fp-bn-question').classList.toggle('hidden', !isBN);
+  // 平山専用
+  document.getElementById('fp-hira-question').classList.toggle('hidden', !isHira);
+  // 電話ハイフンノート
+  document.getElementById('fp-phone-note').textContent = isUT ? '※ハイフン有り' : '';
+  document.getElementById('fp-birth-note').textContent = isHR ? '※西暦' : '';
+  // ノート
+  const note = SHINCHOKU_NOTES[pCo];
+  document.getElementById('shinchoku-note').innerHTML = note ? `<div class="warn-note">${note}</div>` : '';
+}
+function genShinchoku() {
+  const nm = v('p-name'), kn = v('p-kana'), bd = v('p-birth'), ph = v('p-phone');
+  let t = '';
+  const CLOSE = 'お手数をおかけしますがよろしくお願いいたします。';
+
+  switch(pCo) {
+    case 'UT':
+      t = `【UTエイム御中】\nお世話になっております。\n下記求職者様についてご確認お願いいたします。\n・派遣会社進捗シート記載の有無：${v('p-sheet')}\n・紹介(推薦日)${v('p-date')}\n・求職者名${nm}\n・フリガナ${kn}\n・生年月日${bd}\n・電話番号(ハイフン有り)${ph}\n・ 仕事No${v('p-jobNo')}\n・工場名${v('p-factory')}\n・cf / fc / 事業所${v('p-cf')}\n・現状把握している情報の詳細：${v('p-detail')}\n・求職者と連絡が取れているか：${v('p-contact')}\n・進捗のうち、具体的に何を問い合わせたいか：${v('p-question')}\n進捗をお伺いできますでしょうか。\nよろしくお願いいたします。`;
+      break;
+    case 'NT':
+      t = `【日研トータルソーシング御中】\nお世話になっております。\n下記求職者の進捗のご確認をお願いいたします。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号：${ph}\n企業名：${v('p-company')}\n案件番号：${v('p-ankenNo')}\n①今、把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case 'NK':
+      t = `【日総工産御中】\nお世話になっております。\n下記求職者の進捗のご確認をお願いいたします。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号：${ph}\n企業名：${v('p-company')}\n案件番号：${v('p-ankenNo')}\n①把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case 'FL':
+      t = `【フジアルテ御中】\nお世話になっております。\n下記求職者の進捗のご確認をお願いいたします。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号：${ph}\n企業名：${v('p-company')}\n案件番号：${v('p-ankenNo')}\n①今、把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case 'TKG':
+      t = `【高木工業 御中】\nお世話になっております。\n進捗確認お願いいたします\n・氏名${nm}\n・フリガナ${kn}\n・生年月日${bd}\n・電話番号${ph}\n・企業名${v('p-company')}\n①今、把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case 'BN':
+      t = `【株式会社BREXA Next 御中】\nお世話になっております。\n下記求職者様の進捗確認をお願いします。\n・氏名${nm}\n・フリガナ${kn}\n・生年月日${bd}\n・電話番号${ph}\n・工場名${v('p-factory')}\n・工場No.${v('p-factoryNo')}\n・問い合わせ内容（できるだけ詳細に）${v('p-bn-question')}\n以上よろしくお願いいたします。`;
+      break;
+    case 'WT':
+      t = `【ウイルテック御中】\nお世話になっております。\n下記求職者の進捗のご確認をお願いいたします。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号：${ph}\n企業名：${v('p-company')}\n案件番号：${v('p-ankenNo')}\n①今、把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case 'CO':
+      t = `【コンシェルテック御中】\nお世話になっております。\n下記求職者の進捗のご確認をお願いいたします。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号：${ph}\n企業名：${v('p-company')}\n案件番号：${v('p-ankenNo')}\n①把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case '平山':
+      t = `【平山御中】\nお世話になっております。\n下記の方の進捗確認をお願い致します。\n■氏名:${nm}\n■フリガナ:${kn}\n■生年月日:${bd}\n■電話:${ph}\n■推薦予定の仕事番号：${v('p-jobNo')}\n■拠点名（A列）：${v('p-kyoten')}\n■問い合わせたい内容：${v('p-hira-question')}`;
+      break;
+    case 'WIC':
+      t = `【ワールドインテック御中】\nお世話になっております。\n下記求職者の進捗のご確認をお願いいたします。\n氏名：${nm}\nフリガナ：${kn}\n生年月日：${bd}\n電話番号：${ph}\n企業名：${v('p-company')}\n案件番号：${v('p-ankenNo')}\n①把握している状況（できるだけ詳細に）${v('p-status1')}\n②問い合わせしたい内容${v('p-status2')}\n${CLOSE}`;
+      break;
+    case 'HR':
+      t = `【HRプロビジョン御中】\nお世話になります。\n下記求職者様についてご確認となります。\n氏名：${nm}\nフリガナ：${kn}\n生年月日（西暦)${bd}\n電話番号：${ph}\n求人番号：${v('p-kyujinNo')}\n・現状把握している情報の詳細：${v('p-detail')}\n・求職者と連絡が取れているか：${v('p-contact')}\n・進捗のうち、具体的に何を問い合わせたいか：${v('p-question')}\n進捗をお伺いできますでしょうか。\nよろしくお願いいたします。`;
+      break;
+  }
+  setOut('out-shinchoku', t);
+}
+
+// ─────────────── コピー ───────────────
+function cp(id, btn) {
+  const text = document.getElementById(id).textContent;
+  if (!text || text.includes('選択して')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✅ コピーしました！';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 コピー'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ─────────────── タブ切替 ───────────────
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('section-' + tab).classList.add('active');
+}
+
+// ─────────────── 初期化 ───────────────
+updateShokai();
+updateAnken();
+updateShinchoku();
+</script>
+</body>
+</html>
